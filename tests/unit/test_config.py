@@ -50,6 +50,13 @@ def test_bad_values(tmp_path, body):
         config.load(p)
 
 
+@pytest.mark.parametrize("target", ["desktop", "macos", "none"])
+def test_notify_values(tmp_path, target):
+    p = tmp_path / "c.yaml"
+    p.write_text(f"notify: {target}\n")
+    assert config.load(p).notify == target
+
+
 def test_slack_notify_ok(tmp_path):
     p = tmp_path / "c.yaml"
     p.write_text("notify: slack://hooks.slack.com/x\n")

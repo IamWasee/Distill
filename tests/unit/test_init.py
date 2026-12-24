@@ -178,6 +178,11 @@ def test_init_asks_where_you_code(env):
     assert config.load().apps == ["terminal", "cursor", "t3"]
 
 
+def test_init_offers_desktop_notifications(env):
+    assert run(app, ["init", "-y", "--no-download"]).exit_code == 0
+    assert config.load().notify == "desktop"
+
+
 def test_init_app_flag_keeps_terminal(env):
     assert run(app, ["init", "-y", "--app", "t3"]).exit_code == 0
     assert config.load().apps == ["terminal", "t3"]

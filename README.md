@@ -219,9 +219,9 @@ A task is ready when it has at least 30 held-out examples, match ≥
 `ready.match_score` (0.5), beats the untrained model, and format ≥
 `ready.format_valid` (98%), or ≥ the cloud model's own format rate if that's lower.
 Code tasks also need the trained model's code to parse on at least
-1 − `ready.runs_ok_delta` (95%) of those examples. You get one notification (macOS or
-Slack, see `notify`) the first time a task gets there; if it can't be sent, the
-next passing test tries again.
+1 − `ready.runs_ok_delta` (95%) of those examples. You get one notification (a
+desktop popup or Slack, see `notify`) the first time a task gets there; if it can't
+be sent, the next passing test tries again. On Linux the popup needs `notify-send`.
 
 ## Hand a task to the local model
 

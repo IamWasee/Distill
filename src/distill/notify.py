@@ -1,7 +1,8 @@
-"""macOS popups and Slack webhooks. Failures are logged, never raised."""
+"""Desktop popups and Slack webhooks. Failures are logged, never raised."""
 
 import json
 import logging
+import platform
 import subprocess
 
 import httpx
@@ -9,11 +10,17 @@ import httpx
 log = logging.getLogger("distill.notify")
 
 
+def _popup(text: str) -> list[str]:
+    if platform.system() == "Darwin":
+        script = f'display notification {json.dumps(text, ensure_ascii=False)} with title "distill"'
+        return ["osascript", "-e", script]
+    return ["notify-send", "--app-name=distill", "--", "distill", text]
+
+
 def send(target: str, text: str) -> bool:
     try:
-        if target == "macos":
-            script = f'display notification {json.dumps(text, ensure_ascii=False)} with title "distill"'
-            subprocess.run(["osascript", "-e", script], check=True, capture_output=True, timeout=10)
+        if target in ("desktop", "macos"):  # "macos" is the name from before Linux was supported
+            subprocess.run(_popup(text), check=True, capture_output=True, timeout=10)
         elif target.startswith("slack://"):
             url = "https://" + target.removeprefix("slack://")
             httpx.post(url, json={"text": text}, timeout=10).raise_for_status()

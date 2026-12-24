@@ -55,7 +55,7 @@ def run(
     model: str = typer.Option(None, help="Catalog key or Hugging Face repo id"),
     precision: Prec = typer.Option(None),
     capture: list[str] = typer.Option(None, help="claude-code, codex, api (repeatable)"),
-    notify: str = typer.Option(None, help="macos, none, or slack://<webhook>"),
+    notify: str = typer.Option(None, help="desktop, none, or slack://<webhook>"),
     app: list[str] = typer.Option(
         None, help="vscode, cursor, jetbrains, t3 (repeatable; terminal is always on)"
     ),
@@ -101,7 +101,7 @@ def run(
         apps = ["terminal"] if yes else ask_apps()
 
     if notify is None:
-        notify = "macos" if yes else Prompt.ask("Notify via", default="macos")
+        notify = "desktop" if yes else Prompt.ask("Notify via", default="desktop")
 
     cfg = config.Config(model=key, precision=prec, engine=m.engine, capture=srcs, apps=apps, notify=notify)
     try:

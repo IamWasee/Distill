@@ -51,7 +51,7 @@ class Config:
     holdout_fraction: float = 0.15
     ready: Ready = field(default_factory=Ready)
     judge: str = "embeddings"
-    notify: str = "macos"
+    notify: str = "desktop"  # "macos" in older configs means the same
     retention_days: int = 90
 
     def check(self) -> None:
@@ -81,7 +81,7 @@ class Config:
             if a not in APPS:
                 bad("apps", a)
         if not isinstance(self.notify, str) or not (
-            self.notify in ("macos", "none") or self.notify.startswith("slack://")
+            self.notify in ("desktop", "macos", "none") or self.notify.startswith("slack://")
         ):
             bad("notify", self.notify)
         if type(self.proxy_port) is not int or not 1 <= self.proxy_port <= 65535:

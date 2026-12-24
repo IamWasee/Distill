@@ -1,6 +1,7 @@
 import json
 import sqlite3
 import statistics
+import subprocess
 
 import httpx
 import numpy as np
@@ -587,8 +588,6 @@ def test_retention_waits_while_samples_are_written(env, monkeypatch, tmp_path):
 
 
 def test_notify_targets(monkeypatch):
-    import subprocess
-
     ran, posted = [], []
     monkeypatch.setattr(subprocess, "run", lambda cmd, **k: ran.append(cmd))
 
@@ -597,11 +596,37 @@ def test_notify_targets(monkeypatch):
             pass
 
     monkeypatch.setattr(notify.httpx, "post", lambda url, json, timeout: posted.append((url, json)) or Resp())
-    assert notify.send("macos", 'say "hi"')
-    assert ran[0][:2] == ["osascript", "-e"] and '"say \\"hi\\""' in ran[0][2]
+    # "macos" is the old name of "desktop"
+    for target in ("desktop", "macos"):
+        monkeypatch.setattr(notify.platform, "system", lambda: "Darwin")
+        assert notify.send(target, 'say "hi"')
+        script = ran.pop()
+        assert script[:2] == ["osascript", "-e"] and '"say \\"hi\\""' in script[2]
+        monkeypatch.setattr(notify.platform, "system", lambda: "Linux")
+        assert notify.send(target, "--ready")
+        assert ran.pop() == ["notify-send", "--app-name=distill", "--", "distill", "--ready"]
     assert notify.send("slack://hooks.slack.com/services/T/B/x", "hello")
     assert posted == [("https://hooks.slack.com/services/T/B/x", {"text": "hello"})]
     assert not notify.send("none", "x")
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        FileNotFoundError(2, "No such file or directory", "notify-send"),
+        subprocess.CalledProcessError(1, ["notify-send"]),  # no desktop to show it on, as over SSH
+        subprocess.TimeoutExpired(["notify-send"], 10),
+    ],
+    ids=["missing", "no desktop", "hangs"],
+)
+def test_desktop_notification_that_fails_is_only_logged(monkeypatch, caplog, error):
+    def boom(*a, **k):
+        raise error
+
+    monkeypatch.setattr(notify.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(notify.subprocess, "run", boom)
+    assert notify.send("desktop", "hi") is False
+    assert "notification failed" in caplog.text
 
 
 def test_notify_failure_is_quiet(monkeypatch):
