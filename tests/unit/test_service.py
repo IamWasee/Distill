@@ -186,6 +186,76 @@ def test_systemd_installs_restarts_and_removes_user_unit(tmp_path, monkeypatch):
     ]
 
 
+SECRET = "http://ann:s3cret%40@proxy.example:8080"
+
+
+@pytest.fixture
+def behind_proxy(monkeypatch):
+    for name in service.PROXY_VARS:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HTTPS_PROXY", SECRET)
+    monkeypatch.setenv("no_proxy", "localhost,.corp.example")
+    monkeypatch.setenv("ALL_PROXY", "")  # set but empty: nothing to pass on
+
+
+@pytest.mark.usefixtures("behind_proxy")
+def test_systemd_jobs_get_the_shells_proxy(tmp_path, monkeypatch):
+    monkeypatch.setattr(service.platform, "system", lambda: "Linux")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setattr(service, "_systemctl", lambda *_: None)
+    service.install_trainer()
+    paths = [service.install(7777), service._systemd_path(service.SYSTEMD_TRAIN_UNIT)]
+    for path in paths:
+        unit = path.read_text()
+        assert 'Environment="HTTPS_PROXY=http://ann:s3cret%%40@proxy.example:8080"\n' in unit
+        assert 'Environment="no_proxy=localhost,.corp.example"\n' in unit
+        assert "ALL_PROXY" not in unit
+        assert path.stat().st_mode & 0o777 == 0o600
+        path.chmod(0o644)  # as if a user or an older version had left it readable
+
+    monkeypatch.delenv("HTTPS_PROXY")
+    service.install(7777)
+    service.install_trainer()
+    for path in paths:
+        assert "s3cret" not in path.read_text()
+        assert path.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.usefixtures("behind_proxy")
+def test_launchd_jobs_get_the_shells_proxy(tmp_path, monkeypatch):
+    import plistlib
+
+    monkeypatch.setattr(service.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(service.os, "getuid", lambda: 1000, raising=False)
+    monkeypatch.setenv("DISTILL_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(service, "plist_path", lambda label=service.LABEL: tmp_path / f"{label}.plist")
+    monkeypatch.setattr(service, "_loaded", lambda label: False)
+    monkeypatch.setattr(service, "_launchctl", lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
+    (tmp_path / f"{service.LABEL}.plist").write_text("old")  # readable by everyone, as before
+    (tmp_path / f"{service.LABEL}.plist").chmod(0o644)
+    for path in (service.install(7777), service.install_trainer()):
+        assert plistlib.loads(path.read_bytes())["EnvironmentVariables"] == {
+            "DISTILL_HOME": str(tmp_path / "home"),
+            "HTTPS_PROXY": SECRET,
+            "no_proxy": "localhost,.corp.example",
+        }
+        assert path.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.usefixtures("behind_proxy")
+def test_start_names_the_proxy_settings_without_their_values(claude, mocked_start):
+    from typer.testing import CliRunner
+
+    from distill import config
+    from distill.cli import app
+
+    config.save(config.Config(apps=["terminal"], train_schedule="manual"))
+    r = CliRunner().invoke(app, ["start", "--yes"])
+    out = " ".join(r.output.split())
+    assert r.exit_code == 0 and "using HTTPS_PROXY, no_proxy from this shell" in out
+    assert "s3cret" not in out and "proxy.example" not in out
+
+
 def test_systemd_keeps_custom_unit(tmp_path, monkeypatch):
     monkeypatch.setattr(service.platform, "system", lambda: "Linux")
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))

@@ -83,6 +83,8 @@ def start(
         out.print(f"[red]proxy didn't come up; see {logs}[/red]")
         raise typer.Exit(1)
     out.print(f"capture proxy running on http://localhost:{port}")
+    if names := service.proxy_env():  # never the values: a proxy URL can have a password in it
+        out.print(f"using {', '.join(names)} from this shell")
     if cfg.train_schedule != "manual":
         try:
             service.install_trainer()

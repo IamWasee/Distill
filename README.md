@@ -122,6 +122,10 @@ It enables `dev.distill.proxy.service` for your account. Use
 If your Linux session has no systemd user manager, use
 `distill start --foreground`.
 
+If you reach the internet through a proxy, `distill start` copies `HTTP_PROXY`,
+`HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` from your shell into the background jobs.
+Run it again after changing them.
+
 `init` asks where you code besides the terminal. Claude Code reads its settings
 file wherever it runs, so it's captured in the terminal, the VS Code, Cursor and
 JetBrains extensions, and T3 Code; sessions already open need a restart.
